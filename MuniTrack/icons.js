@@ -27,3 +27,5 @@ const FLAG=['.kk.........','.kkkkkkkkk..','.klllllmmmk.','.kllllmmmk..','.kllmmm
 const TREE=['....kkkk....','..kkllmmkk..','.klllmmmmdk.','.kllmmmmmdk.','kllmmmmmmddk','klmmmmmmmddk','kmmmmmmmdddk','.kmmmmddddk.','..kkkddkkk..','....kddk....','....kddk....','....kkkk....'];
 const BUSH=['...kkkkkk...','.kkllmmmmkk.','kllmmmmmmmdk','klmmmmmmmmdk','kmmmmmmmdddk','.kkkkkkkkkk.'];
 const BONE=['.kk......kk.','kllk....kllk','klllkkkkllmk','.klllllllmk.','.kllmmmmmmk.','kllmkkkkmmmk','kmmk....kmmk','.kk......kk.'];
+const SAY=['.kkkkkkkkkk.', 'klllllllllmk', 'klkkkkkkklmk', 'klllllllllmk', 'klkkkkklllmk', 'klllllllllmk', 'kmmmmmmmmmdk', '.kkkkmkkkkk.', '...kmmk.....', '...kmk......', '...kk.......'];
+const LIST=['kkkkkkkkkkkk', 'klllllllllmk', 'klkklkkkklmk', 'klkkllllllmk', 'klllllllllmk', 'klkklkkkklmk', 'klllllllllmk', 'klkklkkkklmk', 'klllllllllmk', 'kmmmmmmmmmdk', 'kkkkkkkkkkkk'];

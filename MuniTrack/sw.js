@@ -1,5 +1,5 @@
 // Permite abrir la app sin internet y recibe los avisos
-const C='munitrack-v1';
+const C='munitrack-v2';
 const BASE=['./','index.html','styles.css','config.js','icons.js','db.js','app.js','manifest.webmanifest','logo-192.png','logo-512.png','icono-android-192.png','icono-android-512.png','https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'];
 const LIB=['cdn.jsdelivr.net','fonts.googleapis.com','fonts.gstatic.com'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>Promise.all(BASE.map(u=>c.add(u).catch(()=>{})))))});

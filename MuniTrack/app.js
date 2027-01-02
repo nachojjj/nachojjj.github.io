@@ -54,7 +54,10 @@ const pesos=()=>{const m={};for(const[id,d]of hechos())if(num(d.kg)&&(d.t==='pes
 const abiertos=()=>hechos().filter(([,d])=>d.t==='sintoma'&&d.ab&&!d.fin);
 const dosis=d=>d.ml?nu(d.ml)+' '+(d.un||'ml')+(d.un&&d.un!=='ml'&&d.ml>1?'s':''):'';
 const titulo=d=>d.t==='vacuna'||d.t==='sintoma'||d.t==='otro'||d.t==='cuidado'?d.n||T[d.t].n:d.t==='peso'?nu(d.kg)+' kg':d.t==='visita'?'Visita'+(d.vet?' con '+d.vet:' al veterinario'):d.t==='despa'?'Desparasitación interna':T[d.t].n;
-const resumen=d=>d.t==='visita'?d.mot||d.hal||d.txt:d.t==='vacuna'?[d.marca,d.vet&&'la dio '+d.vet].filter(Boolean).join(', '):d.t==='despa'||d.t==='pulgas'?[d.farm,dosis(d),d.kg&&'con '+nu(d.kg)+' kg'].filter(Boolean).join(', '):d.txt||'';
+// visita: todo lo que dijo va junto (hal y txt son los nombres viejos)
+const dicho=d=>[d.dijo,d.hal,d.txt].filter(Boolean).join('\n');
+const VIS=[['hizo','Qué le hizo o le dio','Lo revisó, le tomó la temperatura, le dio…',HEALTH,RED],['dijo','Qué dijo','Cómo lo vio, qué puede ser, qué esperar…',SAY,SKY],['ind','Qué indicaciones dejó','Remedios, dieta, cuándo volver a llamar…',LIST,GREEN]];
+const resumen=d=>d.t==='visita'?d.mot||dicho(d)||d.hizo||d.ind:d.t==='vacuna'?[d.marca,d.vet&&'la dio '+d.vet].filter(Boolean).join(', '):d.t==='despa'||d.t==='pulgas'?[d.farm,dosis(d),d.kg&&'con '+nu(d.kg)+' kg'].filter(Boolean).join(', '):d.txt||'';
 
 // turnos de un cuidado en un día
 const marcaId=(c,d,h)=>c+'|'+d+'|'+h;
@@ -103,7 +106,9 @@ function drawCuid(){
   return el('li',{className:'cu'},el('div',{className:'r'},F(el('button',{type:'button',className:'nm',ariaLabel:'Editar '+c.n,onclick:()=>openForm('cuidado',c,id)},c.n,el('small',{textContent:cada(c)+(c.av?'':', sin aviso')+(c.hasta?', hasta el '+corta(c.hasta):'')})),'c'+id)),
    ts.length?el('div',{className:'turnos'},...ts.map(([d,h])=>turno(id,c,d,h))):null,semana(id,c))});
  swap($('cuid'),[el('div',{className:'lh'},el('h2',{textContent:'Cuidados de hoy'}),F(btn('+ Cuidado',()=>openForm('cuidado'),'link'),'nc')),
-  filas.length?el('ul',{},...filas):el('p',{className:'mut empty',textContent:'Nada por ahora. Sumá lo que haya que hacer todos los días, como una medicación o revisar una herida.'})])}
+  filas.length?el('ul',{},...filas):null]);
+ // sin cuidados activos queda al final y en una línea; con alguno, sube arriba de las fechas
+ $('hoy').classList.toggle('concu',!!filas.length)}
 const cada=c=>c.hs.length===1?'Una vez por día':'Cada '+24/c.hs.length+' horas';
 function futuro([id,d]){
  const n=dias(hoy(),d.f),det=[resumen(d)].filter(Boolean).join('');
@@ -146,15 +151,15 @@ const FIL={todo:['Todo',PAW,BRN],visita:['Visitas'],sintoma:['Síntomas'],cuidad
 const pasa=d=>filtro==='todo'||(FIL[filtro][3]||[filtro]).includes(d.t);
 const todas=()=>[...hechos(),...cuidados().filter(([,c])=>c.f<=hoy()).map(([id,c])=>[id,{...c,t:'cuidado',h:c.h1}])].sort(orden);
 function filasDe(id,d){ // lo que muestra la ficha
- const c=conf(),r=[];const p=(a,b)=>{if(b)r.push([a,b])};
- if(d.t==='visita'){p('Quién lo atendió',d.vet);p('Motivo',d.mot);p('Qué encontró',d.hal);p('Indicaciones',d.ind);p('Peso ese día',d.kg&&nu(d.kg)+' kg');p('Lo que preguntaron',(d.preg||[]).join('\n'))}
+ const c=conf(),r=[];const p=(a,b,i)=>{if(b)r.push([a,b,i])};
+ if(d.t==='visita'){p('Quién lo atendió',d.vet);p('Motivo',d.mot);for(const[n,t,,ic,co]of VIS)p(t,n==='dijo'?dicho(d):d[n],[ic,co]);p('Peso ese día',d.kg&&nu(d.kg)+' kg');p('Lo que preguntaron',(d.preg||[]).join('\n'))}
  if(d.t==='vacuna'){p('Marca',d.marca);p('Fecha de aplicación',cap(larga(d.f)));p('Fecha de vencimiento',d.prox&&cap(larga(d.prox))+', '+rel(d.prox));p('Quién se la administró',d.vet)}
  if(d.t==='despa'||d.t==='pulgas'){p('Fármaco',d.farm);p('Peso',d.kg&&nu(d.kg)+' kg');p('Dosis',dosis(d));p('Próxima dosis',d.prox&&cap(larga(d.prox)));p('Quién se la dio',d.vet)}
  if(d.t==='castra')p('Quién la hizo',d.vet);
  if(d.t==='sintoma')p('Estado',d.fin?'Resuelto el '+corta(d.fin)+(dias(d.f,d.fin)?', duró '+pl(dias(d.f,d.fin),'día','días'):', el mismo día'):d.ab?'Sigue abierto':'Fue algo puntual');
  if(d.t==='cuidado'){p('Cada cuánto',cada(d)+', a las '+[...d.hs].sort().join(', '));p('Estado',d.fin?'Terminado el '+corta(d.fin):d.hasta&&d.hasta<hoy()?'Terminó el '+corta(d.hasta):'En curso');
   const fin=[d.fin,d.hasta,hoy()].filter(Boolean).sort()[0];let t=0,n=0;for(let f=d.f;f<=fin;f=mas(f,1))for(const h of turnos(d,f)){if(f===hoy()&&h>ahora()&&!marcaDe(id,f,h))continue;n++;if(marcaDe(id,f,h))t++}p('Registrado',n&&t+' de '+pl(n,'turno','turnos'))}
- p(d.t==='visita'?'Otros detalles':'Detalles',d.txt);if(esF(c.nace)&&c.nace<=d.f)p('Edad ese día',edadT(c.nace,d.f));return r}
+ if(d.t!=='visita')p('Detalles',d.txt);if(esF(c.nace)&&c.nace<=d.f)p('Edad ese día',edadT(c.nace,d.f));return r}
 // enlaces en los dos sentidos: síntoma <-> visita <-> cuidado o próxima fecha
 function lazos(id,d){const r=[],e=evs(),p=(t,x)=>x&&r.push([t,...x]);
  (d.por||[]).forEach(k=>p('Fue por',e.find(x=>x[0]===k)));e.filter(x=>x[1].por?.includes(id)).sort(orden).forEach(x=>p(x[1].ok?'Lo vieron en':'Lo van a ver en',x));
@@ -167,7 +172,7 @@ function ficha(id,d){
  if(d.t==='sintoma'&&!d.fin)b.push(btn('Cargar la visita',()=>openForm('visita',{por:[id]})));
  if(d.t==='visita')b.push(btn('Sumar cuidado diario',()=>openForm('cuidado',{de:id})));
  b.push(btn('Editar',()=>openForm(d.t,d,id)));
- return el('div',{className:'fch'},el('dl',{},...f.map(([a,x])=>el('div',{},el('dt',{textContent:a}),el('dd',{textContent:x})))),
+ return el('div',{className:'fch'},el('dl',{},...f.map(([a,x,i])=>{const t=el('dt',{});if(i){t.className='ci';t.innerHTML=pix(...i)}t.append(a);return el('div',{},t,el('dd',{textContent:x}))})),
   l.length?el('div',{className:'lk'},...l.map(([t,k,x])=>{const q=el('button',{type:'button',onclick:()=>x.ok||x.t==='cuidado'?irA(k):openForm(x.t,x,k)},ico(x.t,''),el('span',{},el('small',{textContent:t}),titulo(x)+', '+corta(x.f)));return q})):null,el('div',{className:'bt'},...b))}
 const estado=d=>d.t==='sintoma'&&d.ab&&!d.fin?['mal','Abierto']:d.t==='sintoma'&&d.fin?['ok','Resuelto']:d.t==='cuidado'&&activo(d)?['pronto','En curso']:null;
 const X=[6,22,22,6];
@@ -176,7 +181,7 @@ let hsig='';
 function drawHist(force){
  const t=todas(),sig=JSON.stringify([t,evs().filter(([,d])=>!d.ok),filtro,busca,sel,ancho.matches,hoy(),conf(),marcas.size]);if(!force&&sig===hsig)return;hsig=sig;
  swap($('hf'),Object.entries(FIL).map(([k,[n,ic,co]])=>{const s=el('span');s.innerHTML=pix(ic||T[k].ic,co||T[k].co);return F(el('button',{type:'button',className:filtro===k?'on':'',ariaPressed:String(filtro===k),onclick:()=>{filtro=k;sel='';drawHist()}},s,n),'f'+k)}));
- const q=norm(busca),l=t.filter(([,d])=>pasa(d)&&(!q||norm([titulo(d),T[d.t].n,d.mot,d.hal,d.ind,d.txt,d.vet,d.farm,d.marca,...(d.preg||[])].join(' ')).includes(q)));
+ const q=norm(busca),l=t.filter(([,d])=>pasa(d)&&(!q||norm([titulo(d),T[d.t].n,d.mot,d.hizo,dicho(d),d.ind,d.vet,d.farm,d.marca,...(d.preg||[])].join(' ')).includes(q)));
  if(ancho.matches&&!l.some(([id])=>id===sel))sel=l[0]?.[0]||'';
  const c=conf(),nace=esF(c.nace)?c.nace:'',items=[...l],libre=filtro==='todo'&&!q;
  // cumplemeses del primer año y después cumpleaños: señales en el camino
@@ -283,7 +288,12 @@ const opciones=(name,leg,list,val,multi)=>{const f=el('fieldset',{},el('legend',
  const pinta=()=>swap(c,list.map(([v,t])=>{const on=multi?f.val.includes(v):f.val===v;return F(el('button',{type:'button',textContent:t,className:on?'on':'',ariaPressed:String(on),onclick:()=>{f.val=multi?on?f.val.filter(x=>x!==v):[...f.val,v]:v;pinta();f.onval?.()}}),String(v))}));pinta();f.dataset.n=name;return f};
 const SINT=['Diarrea','Vómito','No quiso comer','Picazón','Decaído','Tos'];
 function openForm(t,d={},id=null,desde){
- if(!db?.ready)return;ed={t,id,d};const e=$('ef'),q=n=>e.elements[n],N=id?(d.ok&&!db.get('ev/'+id)?.ok?'Registrar: ':'Editar: '):'';
+ if(!db?.ready)return;
+ // lo escrito y no guardado de una visita se recupera, aunque se cierre o se actualice la app
+ const bo=t==='visita'?pref('borrador'):null,rec=bo&&bo.id===(id||'')&&bo.d;
+ if(rec)d={...d,...(id?{}:{f:rec.f,h:rec.h,ok:rec.ok,por:[...new Set([...(d.por||[]),...(rec.por||[])])].filter(k=>db.get('ev/'+k))}),...Object.fromEntries(['vet','mot','hizo','dijo','ind','prox','ph'].map(n=>[n,rec[n]||d[n]||'']))};
+ if(rec)d.hal=d.txt='';
+ ed={t,id,d};const e=$('ef'),q=n=>e.elements[n],N=id?(d.ok&&!db.get('ev/'+id)?.ok?'Registrar: ':'Editar: '):'';
  $('edh').textContent=N?N+T[t].n.toLowerCase():T[t].n;$('eback').hidden=!desde;$('eback').onclick=()=>openTipos(desde===true?'':desde);$('etipos').hidden=true;e.hidden=false;
  const vets=[...new Set(evs().map(([,x])=>x.vet).filter(Boolean))],farms=[...new Set(evs().filter(([,x])=>x.t===t).map(([,x])=>x.farm).filter(Boolean))],vacs=[...new Set([...evs().filter(([,x])=>x.t==='vacuna').map(([,x])=>x.n),'Antirrábica'])];
  const dl=(i,l)=>el('datalist',{id:i},...l.map(x=>new Option(x,x))),K=[],add=(...x)=>K.push(...x.filter(Boolean));
@@ -294,11 +304,16 @@ function openForm(t,d={},id=null,desde){
  if(!esCu)add(el('div',{className:'two'},campo('f','Fecha',{type:'date',value:d.f||hoy(),...(puede?{}:{max:hoy()})}),campo('h','Hora, si importa',{type:'time',value:d.h||''})));
  const ok=puede?opciones('ok','¿Ya pasó?',[[1,'Ya está'],[0,'Falta']],id||d.ok!=null?(d.ok?1:0):(d.f||hoy())>hoy()?0:1):null,av=el('p',{className:'nota'});
  if(ok)add(ok,av);
+ if(rec)add(el('p',{className:'nota'},'Recuperé lo que habías escrito sin guardar. ',btn('Descartarlo',()=>{pref('borrador',null);const o=id&&db.get('ev/'+id);openForm('visita',o||{},id,desde)},'link')));
  if(t==='sintoma'){const s=opciones('ns','¿Qué pasó?',SINT.map(x=>[x,x]),SINT.includes(d.n)?d.n:'');s.onval=()=>{q('n').value=s.val};add(s,campo('n','O escribilo',{value:d.n||'',maxLength:60}),txt('txt','Detalles'),el('label',{className:'check'},el('input',{type:'checkbox',name:'ab',checked:id?!!d.ab:true}),'Seguirlo como problema abierto hasta que se resuelva'))}
  if(t==='visita'){add(vet('¿Quién lo atendió?'));
-  const ab=abiertos().filter(([k])=>k!==id),pv=evs().filter(([k])=>d.por?.includes(k)&&!ab.some(x=>x[0]===k)),l=[...ab,...pv];if(l.length)add(opciones('por','¿Fue por alguno de estos problemas?',l.map(([k,x])=>[k,x.n+', '+corta(x.f)]),d.por,true));
-  add(txt('mot','Motivo de la visita',2),txt('hal','Qué encontró'),txt('ind','Indicaciones y remedios'),kg('Peso en la visita (kg)'),txt('txt','Otros detalles',2));
-  if(pregs().length)add(el('label',{className:'check',id:'lpq'},el('input',{type:'checkbox',name:'pq',checked:true}),'Guardar acá las preguntas anotadas ('+pregs().length+') y vaciar la lista'));
+  const ab=abiertos().filter(([k])=>k!==id),pv=evs().filter(([k])=>d.por?.includes(k)&&!ab.some(x=>x[0]===k)),l=[...ab,...pv];if(l.length)add(opciones('por','¿Fue por un problema ya anotado?',l.map(([k,x])=>[k,x.n+', '+corta(x.f)]),d.por,true));
+  add(campo('mot','Motivo',{tag:'textarea',className:'crece',value:d.mot||'',maxLength:1000,rows:1}));
+  for(const[n,tt,ph,ic,co]of VIS){const s=el('span',{className:'ic'});s.innerHTML=pix(ic,co);
+   const a=el('textarea',{name:n,id:'v'+n,className:'crece',value:n==='dijo'?dicho(d):d[n]||'',placeholder:ph,maxLength:4000,rows:3}),b=el('section',{className:'blq'},el('label',{htmlFor:'v'+n},s,tt),a);b.style.setProperty('--c',co[1]);
+   if(n==='dijo'&&pregs().length)b.append(el('div',{className:'pqs'},el('span',{className:'mut',textContent:'Lo que querían preguntar. Tocá una para anotar la respuesta:'}),...pregs().map(([,x])=>btn(x.txt,()=>{a.value+=(a.value.trim()?'\n\n':'')+x.txt+'\n';a.focus();a.setSelectionRange(a.value.length,a.value.length);a.dispatchEvent(new Event('input',{bubbles:true}))}))));
+   add(b)}
+  if(pregs().length)add(el('label',{className:'check',id:'lpq'},el('input',{type:'checkbox',name:'pq',checked:true}),'Al guardar, pasar las preguntas a esta visita y vaciar la lista'));
   add(el('div',{className:'two'},campo('prox','Próximo control',{type:'date',value:d.prox||''}),campo('ph','Hora del control',{type:'time',value:d.ph||''})))}
  if(t==='nota')add(txt('txt','Nota',5));
  if(t==='peso')add(kg('Peso en kilos',{placeholder:'Ej.: 1,8'}),txt('txt','Detalles',2));
@@ -319,14 +334,16 @@ function openForm(t,d={},id=null,desde){
  // textos que acompañan mientras se completa
  const pistas=()=>{
   if(ok){const f=q('f').value,x=ok.val;av.textContent=x?'':esF(f)?'Va a Próximas fechas y a Google Calendar.':'';if(x&&f>hoy())av.textContent='Esa fecha todavía no llegó. Cambiala o elegí "Falta".';
-   const lp=$('lpq');if(lp)lp.hidden=!x;[...e.querySelectorAll('[name=prox],[name=ph]')].forEach(i=>i.parentElement.hidden=!x);if(t==='visita'&&!x)for(const n of['hal','ind','kg'])q(n).parentElement.hidden=true;else if(t==='visita')for(const n of['hal','ind','kg'])q(n).parentElement.hidden=false}
+   const lp=$('lpq');if(lp)lp.hidden=!x;[...e.querySelectorAll('[name=prox],[name=ph]')].forEach(i=>i.parentElement.hidden=!x);e.querySelectorAll('.blq').forEach(b=>b.hidden=!x)}
   if(t==='despa'||t==='pulgas'){const fm=norm(q('farm').value),u=hechos().find(([k,x])=>k!==id&&x.t===t&&x.ml&&(!fm||norm(x.farm)===fm))?.[1],p=pesos().at(-1),k=num(q('kg').value),l=[];
    if(u)l.push('Última vez, el '+corta(u.f)+': '+dosis(u)+(u.kg?' con '+nu(u.kg)+' kg':'')+(u.farm?' de '+u.farm:'')+'.');
    const cambio=p&&k&&p.kg!==k&&!(ok.val&&q('f').value<p.f);if(cambio)l.push('Su último peso es '+nu(p.kg)+' kg, no '+nu(k)+'. Confirmá la dosis con el veterinario o el prospecto.');else if(p&&!k)l.push('Su último peso es '+nu(p.kg)+' kg, del '+corta(p.f)+'.');
    dn.textContent=l.join(' ');dn.className='nota'+(cambio?' ojo':'')}
   if(esCu){const h=horas(q('h1').value,cu.val);hrs.textContent=h.length?'Turnos: '+[...h].sort().join(', ')+'.':''}};
+ const guardaB=()=>{if(t!=='visita')return;const x={f:q('f').value,h:q('h').value,ok:ok.val,por:e.querySelector('[data-n=por]')?.val||[]};for(const n of['vet','mot','hizo','dijo','ind','prox','ph'])x[n]=q(n).value;
+  pref('borrador',['vet','mot','hizo','dijo','ind'].some(n=>x[n].trim())?{id:id||'',d:x}:null)};
  if(ok)ok.onval=()=>{ok.tocado=1;pistas()};if(cu)cu.onval=pistas;
- e.oninput=ev=>{$('eerr').textContent='';if(ok&&ev.target.name==='f'&&!ok.tocado&&esF(q('f').value)){const w=q('f').value>hoy()?0:1;if(w!==ok.val)[...ok.querySelectorAll('button')].find(b=>b.dataset.f===String(w))?.click(),ok.tocado=0}pistas()};
+ e.oninput=ev=>{$('eerr').textContent='';if(ok&&ev.target.name==='f'&&!ok.tocado&&esF(q('f').value)){const w=q('f').value>hoy()?0:1;if(w!==ok.val)[...ok.querySelectorAll('button')].find(b=>b.dataset.f===String(w))?.click(),ok.tocado=0}pistas();guardaB()};
  pistas();if(!$('ed').open)$('ed').showModal();e.scrollTop=0;
  const p=e.querySelector({sintoma:'',nota:'[name=txt]',peso:'[name=kg]',cuidado:'[name=n]',otro:'[name=n]'}[t]||'x');if(p&&!id)p.focus();else $('ed').querySelector('.x').focus({preventScroll:true})}
 const horas=(h,c)=>/^\d\d:\d\d$/.test(h||'')?Array.from({length:24/c},(_,i)=>String((+h.slice(0,2)+i*c)%24).padStart(2,'0')+h.slice(2)):[];
@@ -338,13 +355,13 @@ $('ef').onsubmit=ev=>{ev.preventDefault();
   $('ed').close();const np=e.elements.av.checked&&$('cpush').ariaChecked!=='true';info(np?'Guardado. Para que avise en este equipo, tocá la campana y activá los avisos.':'Guardado: '+cap(v('n')));return}
  const o={...d,t,f:v('f'),h:v('h'),ok:op('ok')??1,o:d.o||Date.now()};delete o.plan;
  if(o.ok&&o.f>hoy())return mal('Esa fecha todavía no llegó.'+(op('ok')!=null?' Cambiala o elegí "Falta".':''),'f');
- for(const n of['n','vet','mot','hal','ind','txt','marca','farm','prox','ph'])if(e.elements[n])o[n]=v(n);
+ for(const n of['n','vet','mot','hizo','dijo','ind','txt','marca','farm','prox','ph'])if(e.elements[n])o[n]=v(n);
  for(const n of['kg','ml'])if(e.elements[n]){o[n]=num(v(n));if(v(n)&&!o[n])return mal((n==='kg'?'El peso':'La cantidad')+' tiene que ser un número, por ejemplo 1,8.',n)}
  if(t==='sintoma'){if(!o.n)return mal('Contá qué pasó.','n');o.n=cap(o.n);o.ab=e.elements.ab.checked?1:0;if(!o.ab)o.fin=''}
  if(t==='nota'&&!o.txt)return mal('La nota está vacía.','txt');
  if(t==='peso'&&!o.kg)return mal('Falta el peso.','kg');
  if((t==='vacuna'||t==='otro')&&!o.n)return mal(t==='vacuna'?'Falta el nombre de la vacuna.':'Escribí qué es.','n');if(o.n)o.n=cap(o.n);
- if(t==='visita')o.por=op('por')||d.por||[];if(op('un'))o.un=op('un');
+ if(t==='visita'){o.hal=o.txt='';pref('borrador',null)}if(t==='visita')o.por=op('por')||d.por||[];if(op('un'))o.un=op('un');
  if(!o.ok)o.prox=o.ph='';
  if(o.prox&&o.prox<=o.f)return mal('La próxima fecha tiene que ser posterior.','prox');
  const ops=[],k=id||nid();
@@ -370,7 +387,7 @@ function resumenVet(){const c=conf(),L=[],b=(t,l)=>l.length&&L.push('',t,...l.ma
  b('Cuidados y medicación actual',cuidados().filter(([,x])=>activo(x)).map(([,x])=>x.n+', '+cada(x).toLowerCase()+', desde el '+corta(x.f)));
  b('Vacunas',h.filter(([,d])=>d.t==='vacuna').map(([,d])=>d.n+(d.marca?' ('+d.marca+')':'')+', '+corta(d.f)+(d.prox?', vence el '+corta(d.prox):'')));
  b('Desparasitación, pulgas y garrapatas',h.filter(([,d])=>d.t==='despa'||d.t==='pulgas').slice(0,8).map(([,d])=>corta(d.f)+': '+titulo(d)+(resumen(d)?', '+resumen(d):'')));
- b('Última visita',h.filter(([,d])=>d.t==='visita').slice(0,1).map(([,d])=>corta(d.f)+(d.vet?', '+d.vet:'')+[d.mot,d.hal,d.ind].filter(Boolean).map(x=>'. '+x).join('')));
+ b('Última visita',h.filter(([,d])=>d.t==='visita').slice(0,1).map(([,d])=>corta(d.f)+(d.vet?', '+d.vet:'')+[d.mot,d.hizo,dicho(d),d.ind].filter(Boolean).map(x=>'. '+x).join('')));
  b('Para preguntar',pregs().map(([,p])=>p.txt));return L.join('\n')}
 $('resu').onclick=()=>{$('rtxt').textContent=resumenVet();$('rmsg').textContent='';$('rshare').hidden=!navigator.share;$('red').showModal()};
 $('rcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('rtxt').textContent);$('rmsg').textContent='Copiado.'}catch(e){getSelection().selectAllChildren($('rtxt'));$('rmsg').textContent='Quedó seleccionado: copialo con Ctrl + C.'}};
@@ -399,8 +416,8 @@ let gt=0;$('gcal').onclick=async()=>{if(!db||!gst)return;
  catch(e){say('No se pudo conectar. Revisá la conexión.')}finally{$('gcal').disabled=false}};
 $('out').onclick=async()=>{if(!db)return;if(navigator.onLine)await pushOff().catch(()=>{});db.signOut()};
 function download(name,type,text){const a=el('a',{href:URL.createObjectURL(new Blob([text],{type})),download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
-$('exp').onclick=()=>{const q=s=>'"'+String(s??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"',R=['Fecha;Hora;Tipo;Qué;Estado;Veterinario;Fármaco o marca;Peso (kg);Dosis;Próxima fecha;Motivo;Qué encontró;Indicaciones;Detalles'];
- evs().sort(orden).forEach(([,d])=>R.push([d.f,d.h,T[d.t].n,titulo(d),d.ok?d.t==='sintoma'&&d.ab&&!d.fin?'abierto':'hecho':'falta',d.vet,d.farm||d.marca,d.kg&&nu(d.kg),dosis(d),d.prox,d.mot,d.hal,d.ind,d.txt].map(q).join(';')));
+$('exp').onclick=()=>{const q=s=>'"'+String(s??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"',R=['Fecha;Hora;Tipo;Qué;Estado;Veterinario;Fármaco o marca;Peso (kg);Dosis;Próxima fecha;Motivo;Qué le hizo o le dio;Qué dijo;Indicaciones;Detalles'];
+ evs().sort(orden).forEach(([,d])=>R.push([d.f,d.h,T[d.t].n,titulo(d),d.ok?d.t==='sintoma'&&d.ab&&!d.fin?'abierto':'hecho':'falta',d.vet,d.farm||d.marca,d.kg&&nu(d.kg),dosis(d),d.prox,d.mot,d.hizo,d.t==='visita'?dicho(d):'',d.ind,d.t==='visita'?'':d.txt].map(q).join(';')));
  cuidados().forEach(([,c])=>R.push([c.f,c.h1,'Cuidado diario',c.n,activo(c)?'en curso':'terminado','','','','','','','',cada(c),''].map(q).join(';')));
  download('munitrack.csv','text/csv;charset=utf-8','\ufeff'+R.join('\n'))};
 const COLS=['config','ev','cuidado','marca','preg'];
