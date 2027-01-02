@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#d5d6db">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="logo-192.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Space+Mono:wght@700&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head><body>
 <div id="gate" hidden><form id="login" class="card">
@@ -66,6 +66,14 @@
  <header><button type="button" id="eback" class="bk" aria-label="Volver" hidden>‹</button><div><h2 class="dot" id="edh"></h2></div><button type="button" class="x" aria-label="Cerrar">✕</button></header>
  <div class="body" id="etipos"></div>
  <form class="body" id="ef" autocomplete="off" novalidate hidden></form>
+</dialog>
+<dialog id="fd" class="sheet" aria-label="Detalle">
+ <header><div></div><button type="button" class="x" aria-label="Cerrar">✕</button></header>
+ <div class="body" id="fdb"></div>
+</dialog>
+<dialog id="pqd" class="sheet" aria-labelledby="pqh">
+ <header><div><h2 class="dot" id="pqh">Preguntas para el veterinario</h2></div><button type="button" class="x" aria-label="Cerrar">✕</button></header>
+ <div class="body"><p class="mut">Lo que respondas se guarda solo y pasa a la visita cuando la cargues.</p><div id="pqb" class="body" style="padding:0"></div><button type="button" id="pqv">Cargar la visita</button></div>
 </dialog>
 <dialog id="cald" class="sheet" aria-labelledby="calh">
  <header><div><h2 class="dot" id="calh">Calendario</h2></div><button type="button" class="x" aria-label="Cerrar">✕</button></header>

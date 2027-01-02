@@ -18,6 +18,7 @@ const ico=(k,cls='ic')=>{const s=el('span',{className:cls});s.innerHTML=pix(T[k]
 const hoy=()=>new Date().toLocaleDateString('sv'), ahora=()=>new Date().toTimeString().slice(0,5);
 const ms=f=>Date.parse(f+'T00:00:00Z'), dias=(a,b)=>Math.round((ms(b)-ms(a))/864e5), mas=(f,n)=>new Date(ms(f)+n*864e5).toISOString().slice(0,10);
 const esF=f=>/^\d{4}-\d{2}-\d{2}$/.test(f||'')&&!isNaN(ms(f));
+const DIA=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const SEM=['dom','lun','mar','mié','jue','vie','sáb'], MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const corta=f=>+f.slice(8)+'/'+ +f.slice(5,7)+(f.slice(0,4)===hoy().slice(0,4)||Math.abs(dias(f,hoy()))<60?'':'/'+f.slice(0,4));
 const larga=f=>SEM[new Date(ms(f)).getUTCDay()]+' '+corta(f);
@@ -56,7 +57,7 @@ const dosis=d=>d.ml?nu(d.ml)+' '+(d.un||'ml')+(d.un&&d.un!=='ml'&&d.ml>1?'s':'')
 const titulo=d=>d.t==='vacuna'||d.t==='sintoma'||d.t==='otro'||d.t==='cuidado'?d.n||T[d.t].n:d.t==='peso'?nu(d.kg)+' kg':d.t==='visita'?'Visita'+(d.vet?' con '+d.vet:' al veterinario'):d.t==='despa'?'Desparasitación interna':T[d.t].n;
 // visita: todo lo que dijo va junto (hal y txt son los nombres viejos)
 const dicho=d=>[d.dijo,d.hal,d.txt].filter(Boolean).join('\n');
-const VIS=[['hizo','Qué le hizo o le dio','Lo revisó, le tomó la temperatura, le dio…',HEALTH,RED],['dijo','Qué dijo','Cómo lo vio, qué puede ser, qué esperar…',SAY,SKY],['ind','Qué indicaciones dejó','Remedios, dieta, cuándo volver a llamar…',LIST,GREEN]];
+const VIS=[['hizo','Qué le hizo o le dio',HEALTH,RED],['dijo','Qué dijo',SAY,SKY],['ind','Qué indicaciones dejó',LIST,GREEN]];
 const resumen=d=>d.t==='visita'?d.mot||dicho(d)||d.hizo||d.ind:d.t==='vacuna'?[d.marca,d.vet&&'la dio '+d.vet].filter(Boolean).join(', '):d.t==='despa'||d.t==='pulgas'?[d.farm,dosis(d),d.kg&&'con '+nu(d.kg)+' kg'].filter(Boolean).join(', '):d.txt||'';
 
 // turnos de un cuidado en un día
@@ -70,15 +71,18 @@ const activo=c=>!c.fin&&(!c.hasta||c.hasta>=hoy());
 let verDias=false;
 function drawHero(){
  const c=conf(),p=pesos().at(-1),n=esF(c.nace)&&c.nace<=hoy()?dias(c.nace,hoy()):null;
- const b=F(el('button',{type:'button',id:'edad'}),'edad');
- const texto=()=>{b.replaceChildren(...[el('span',{textContent:perro()}),el('b',{textContent:n===null?'¿Cuándo nació?':verDias?pl(n,'día','días'):edadT(c.nace,hoy())}),
-  n===null?el('small',{textContent:'Tocá para completarlo'}):el('small',{className:'touch',textContent:verDias?'en total':'Mantené para ver los días'}),n===null?null:el('small',{className:'mouse',textContent:verDias?'en total':'Pasá el mouse para ver los días'})].filter(Boolean))};
- const ver=v=>{if(n===null||v===verDias)return;verDias=v;texto()};texto();
+ const par=(x,u)=>el('span',{},el('b',{textContent:x}),u),b=F(el('button',{type:'button',id:'edad'}),'edad');
+ // mantener apretado o pasar el mouse muestra el total de días
+ const texto=()=>{const e=n===null?null:edad(c.nace,hoy());b.replaceChildren(...(!e?['¿Cuándo nació?']:verDias?[par(n,n===1?'día':'días')]:
+  [e.y&&par(e.y,e.y===1?'año':'años'),e.m&&par(e.m,e.m===1?'mes':'meses'),(e.d||n===0)&&par(e.d,e.d===1?'día':'días')].filter(Boolean)));
+  b.setAttribute('aria-label',n===null?'Completar la fecha de nacimiento':'Edad: '+edadT(c.nace,hoy())+', '+pl(n,'día','días')+' en total')};
+ const ver=v=>{if(n===null||v===verDias)return;b.style.minWidth=b.offsetWidth+'px';verDias=v;texto()};texto();
  b.onpointerenter=e=>{if(e.pointerType==='mouse')ver(true)};b.onpointerdown=e=>{if(e.pointerType!=='mouse')ver(true)};
  b.onpointerleave=b.onpointerup=b.onpointercancel=e=>{if(e.type==='pointerup'&&e.pointerType==='mouse')return;ver(false)};
- b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){if(n!==null){e.preventDefault();ver(!verDias)}}};b.onblur=()=>ver(false);b.oncontextmenu=e=>e.preventDefault();
+ b.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&n!==null){e.preventDefault();ver(!verDias)}};b.onblur=()=>ver(false);b.oncontextmenu=e=>e.preventDefault();
  b.onclick=()=>{if(n===null)openCfg()};
- swap($('hero'),[el('img',{src:LOGO,alt:''}),b,p?el('div',{className:'kg'},el('span',{textContent:'Último peso, '+rel(p.f)}),el('b',{textContent:nu(p.kg)+' kg'})):el('div',{className:'kg'},'Todavía no anotaste su peso')])}
+ const k=F(el('button',{type:'button',id:'kilos',onclick:()=>p?go('libreta'):openForm('peso')},p?par(nu(p.kg),'kg'):'Anotar peso'),'kilos');if(p)k.setAttribute('aria-label','Peso: '+nu(p.kg)+' kilos. Ver la evolución');
+ swap($('hero'),[el('img',{src:LOGO,alt:''}),el('div',{className:'nom',textContent:perro()}),el('div',{className:'dt'},b,k)])}
 const LOGO=document.querySelector('.brand img').src;
 function drawAbiertos(){
  swap($('abiertos'),abiertos().map(([id,d])=>el('div',{className:'card prob'},el('div',{className:'r'},ico('sintoma'),
@@ -97,7 +101,7 @@ function semana(id,c){ // últimos 7 días: lleno, a medias o sin registrar
  const s=el('div',{className:'sem'});let t=0,n=0;
  for(let i=6;i>=0;i--){const d=mas(hoy(),-i),l=turnos(c,d).filter(h=>d<hoy()||h<=ahora()||marcaDe(id,d,h)),x=l.filter(h=>marcaDe(id,d,h)).length;t+=x;n+=l.length;
   s.append(el('i',{className:!l.length?'n':x===l.length?'t':x?'p':'',title:corta(d)+': '+(l.length?x+' de '+l.length:'no tocaba')}))}
- s.append(el('span',{textContent:n?t+' de '+n+' en 7 días'+(t<n?', el resto sin registrar':''):'Empieza '+rel(c.f)}));return s}
+ s.append(el('span',{textContent:n?t+' de '+n+' en la última semana':'Empieza '+rel(c.f)}));return s}
 function drawCuid(){
  const l=cuidados().filter(([,c])=>activo(c)),ay=mas(hoy(),-1);
  const filas=l.map(([id,c])=>{
@@ -111,10 +115,13 @@ function drawCuid(){
  $('hoy').classList.toggle('concu',!!filas.length)}
 const cada=c=>c.hs.length===1?'Una vez por día':'Cada '+24/c.hs.length+' horas';
 function futuro([id,d]){
- const n=dias(hoy(),d.f),det=[resumen(d)].filter(Boolean).join('');
- return el('li',{className:'px1'},ico(d.t),F(el('button',{type:'button',className:'nm',ariaLabel:'Editar '+titulo(d),onclick:()=>openForm(d.t,d,id)},
-  el('small',{className:'cuando',textContent:cap(n<0?'era '+rel(d.f):rel(d.f))+', '+larga(d.f)+(d.h?' a las '+d.h:'')}),titulo(d),det?el('small',{textContent:det}):null,n<0?el('span',{className:'tag mal',textContent:'Vencida'}):null),'p'+id),
-  F(el('button',{type:'button',className:'hec',textContent:'Ya está',ariaLabel:'Ya está: '+titulo(d),onclick:()=>openForm(d.t,{...d,f:n>0?hoy():d.f,ok:1,plan:d.f},id)}),'h'+id))}
+ const n=dias(hoy(),d.f),det=d.t==='visita'?d.mot:resumen(d),q=d.t==='visita'&&futuros().find(x=>x[1].t==='visita')[0]===id?pregs().length:0;
+ const fal=el('span',{className:'falta'+(n<0?' mal':n<=7?' pronto':''),ariaHidden:'true'},...(n===0?['Hoy']:n===1?['Mañana']:[n<0?'hace':'',el('b',{textContent:Math.abs(n)}),n===-1?'día':'días']));
+ const nm=F(el('button',{type:'button',className:'nm',onclick:()=>openForm(d.t,d,id)},titulo(d),el('small',{className:'cu2',textContent:cap(DIA[new Date(ms(d.f)).getUTCDay()])+' '+corta(d.f)+(d.h?', '+d.h+' h':'')}),det?el('small',{textContent:det}):null),'p'+id);
+ nm.setAttribute('aria-label',titulo(d)+', '+rel(d.f)+', '+larga(d.f)+(d.h?' a las '+d.h:'')+'. Editar');
+ let pq=null;if(q){pq=F(btn('Ver '+pl(q,'pregunta','preguntas'),openPregs,'npq'),'q'+id);pq.insertAdjacentHTML('afterbegin',pix(SAY,SKY))}
+ return el('li',{className:'px1'},fal,el('div',{style:'flex:1;min-width:0'},nm,pq),
+  F(el('button',{type:'button',className:'tilde',ariaLabel:'Marcar como hecha: '+titulo(d),title:'Marcar como hecha',onclick:()=>openForm(d.t,{...d,f:n>0?hoy():d.f,ok:1,plan:d.f},id)},el('i')),'h'+id))}
 function drawProx(){
  const l=futuros(),sin=gst&&!gst.error&&!gst.mio;
  swap($('prox'),[el('div',{className:'lh'},el('h2',{textContent:'Próximas fechas'}),F(btn('Ver calendario',()=>{$('cald').showModal()},'link mov'),'vc')),
@@ -125,7 +132,19 @@ function drawPregs(){
  const i=F(el('input',{maxLength:200,value:v,placeholder:'Escribí una pregunta',ariaLabel:'Pregunta nueva',enterKeyHint:'done'}),'pi');
  const f=el('form',{},i,el('button',{className:'on',textContent:'Anotar'}));
  f.onsubmit=e=>{e.preventDefault();const t=i.value.trim();if(!t||!db)return;i.value='';db.write(set('preg/'+nid(),{txt:t,o:Date.now()}))};
- swap(box,[el('section',{className:'card list pq'},el('div',{className:'lh'},el('h2',{textContent:'Para preguntar en la próxima visita'})),l.length?el('ul',{style:'margin-bottom:10px'},...l.map(([id,p])=>el('li',{},el('span',{textContent:p.txt}),F(bin(p.txt,()=>db.write(del('preg/'+id))),'b'+id)))):null,f)])}
+ swap(box,[el('section',{className:'card list pq'},el('div',{className:'lh'},el('h2',{textContent:'Preguntas para el veterinario'})),l.length?el('ul',{style:'margin-bottom:10px'},...l.map(([id,p])=>el('li',{},el('span',{},p.txt,p.r?el('small',{textContent:p.r}):null),F(bin(p.txt,()=>db.write(del('preg/'+id))),'b'+id)))):null,
+  l.length?el('div',{className:'ab'},F(btn('Abrir para responder en la visita',openPregs,'wide'),'ap')):null,f)])}
+// una pregunta con su respuesta. Se usa igual en la lista grande y dentro de la visita; la respuesta se guarda sola
+function pregunta([id,p]){
+ const box=el('div',{className:'qr'});let t;
+ const armar=()=>{const a=el('textarea',{id:'r'+id,className:'crece',rows:1,maxLength:2000,value:db.get('preg/'+id)?.r??p.r??'',placeholder:'Qué respondió'}),g=()=>{clearTimeout(t);if(db.get('preg/'+id)&&(db.get('preg/'+id).r||'')!==a.value.trim())db.write(merge('preg/'+id,{r:a.value.trim()}))};
+  a.oninput=()=>{clearTimeout(t);t=setTimeout(g,600)};a.onblur=g;box.guardar=g;box.className='qr';
+  const x=el('button',{type:'button',className:'x',textContent:'✕',ariaLabel:'Descartar: '+p.txt,title:'Descartar',onclick:()=>{g();const v=db.get('preg/'+id)||p;box.guardar=null;db.write(del('preg/'+id));box.className='qr no';
+   const u=btn('Deshacer',()=>{db.write(set('preg/'+id,v));p=v;armar();box.querySelector('textarea').focus()});box.replaceChildren(el('span',{textContent:'Pregunta descartada'}),u);u.focus()}});
+  box.replaceChildren(el('label',{htmlFor:'r'+id,textContent:p.txt}),x,a)};
+ armar();return box}
+function openPregs(){const l=pregs();$('pqb').replaceChildren(...l.map(pregunta));$('pqd').showModal();$('pqd').querySelector('.x').focus()}
+$('pqv').onclick=()=>{$('pqd').querySelectorAll('.qr').forEach(q=>q.guardar?.());$('pqd').close();const v=futuros().find(([,d])=>d.t==='visita'&&d.f<=mas(hoy(),1));v?openForm('visita',{...v[1],f:hoy(),ok:1},v[0]):openForm('visita')};
 function bin(name,fn){const b=el('button',{type:'button',className:'bin',ariaLabel:'Borrar '+name});let t;const ic=()=>{delete b.dataset.sure;b.innerHTML=pix(BIN,BLUE)};ic();
  b.onclick=()=>{if(b.dataset.sure){clearTimeout(t);return fn()}b.dataset.sure=1;b.textContent='¿Borrar?';t=setTimeout(ic,4000)};return b}
 
@@ -152,7 +171,7 @@ const pasa=d=>filtro==='todo'||(FIL[filtro][3]||[filtro]).includes(d.t);
 const todas=()=>[...hechos(),...cuidados().filter(([,c])=>c.f<=hoy()).map(([id,c])=>[id,{...c,t:'cuidado',h:c.h1}])].sort(orden);
 function filasDe(id,d){ // lo que muestra la ficha
  const c=conf(),r=[];const p=(a,b,i)=>{if(b)r.push([a,b,i])};
- if(d.t==='visita'){p('Quién lo atendió',d.vet);p('Motivo',d.mot);for(const[n,t,,ic,co]of VIS)p(t,n==='dijo'?dicho(d):d[n],[ic,co]);p('Peso ese día',d.kg&&nu(d.kg)+' kg');p('Lo que preguntaron',(d.preg||[]).join('\n'))}
+ if(d.t==='visita'){p('Quién lo atendió',d.vet);p('Motivo',d.mot);for(const[n,t,ic,co]of VIS)p(t,n==='dijo'?dicho(d):d[n],[ic,co]);p('Peso ese día',d.kg&&nu(d.kg)+' kg');for(const x of d.preg||[])typeof x==='string'?p(x,'Sin respuesta anotada','pre'):p(x.p,x.r,'pre')}
  if(d.t==='vacuna'){p('Marca',d.marca);p('Fecha de aplicación',cap(larga(d.f)));p('Fecha de vencimiento',d.prox&&cap(larga(d.prox))+', '+rel(d.prox));p('Quién se la administró',d.vet)}
  if(d.t==='despa'||d.t==='pulgas'){p('Fármaco',d.farm);p('Peso',d.kg&&nu(d.kg)+' kg');p('Dosis',dosis(d));p('Próxima dosis',d.prox&&cap(larga(d.prox)));p('Quién se la dio',d.vet)}
  if(d.t==='castra')p('Quién la hizo',d.vet);
@@ -172,8 +191,10 @@ function ficha(id,d){
  if(d.t==='sintoma'&&!d.fin)b.push(btn('Cargar la visita',()=>openForm('visita',{por:[id]})));
  if(d.t==='visita')b.push(btn('Sumar cuidado diario',()=>openForm('cuidado',{de:id})));
  b.push(btn('Editar',()=>openForm(d.t,d,id)));
- return el('div',{className:'fch'},el('dl',{},...f.map(([a,x,i])=>{const t=el('dt',{});if(i){t.className='ci';t.innerHTML=pix(...i)}t.append(a);return el('div',{},t,el('dd',{textContent:x}))})),
-  l.length?el('div',{className:'lk'},...l.map(([t,k,x])=>{const q=el('button',{type:'button',onclick:()=>x.ok||x.t==='cuidado'?irA(k):openForm(x.t,x,k)},ico(x.t,''),el('span',{},el('small',{textContent:t}),titulo(x)+', '+corta(x.f)));return q})):null,el('div',{className:'bt'},...b))}
+ return el('div',{className:'fch'},el('dl',{},...f.map(([a,x,i])=>{const t=el('dt',{});if(Array.isArray(i))t.innerHTML=pix(...i);t.append(a);return el('div',{className:i==='pre'?'pre':i?'gr2':''},t,el('dd',{textContent:x}))})),
+  l.length?el('div',{className:'lk'},...l.map(([t,k,x])=>{const q=el('button',{type:'button',onclick:()=>{if(x.ok||x.t==='cuidado')return irA(k);$('fd').close();openForm(x.t,x,k)}},ico(x.t,''),el('span',{},el('small',{textContent:t}),titulo(x)+', '+corta(x.f)));return q})):null,el('div',{className:'bt'},...b))}
+// la ficha completa: panel al costado en PC, ventana a todo el ancho en el teléfono
+const detalle=(id,d)=>{const es=estado(d);return[el('div',{className:'fcab'},ico(d.t),el('div',{},el('h2',{textContent:titulo(d)}),el('p',{textContent:cap(DIA[new Date(ms(d.f)).getUTCDay()])+' '+corta(d.f)+(d.h&&d.t!=='cuidado'?', '+d.h+' h':'')}),es?el('span',{className:'tag '+es[0],textContent:es[1]}):null)),ficha(id,d)]};
 const estado=d=>d.t==='sintoma'&&d.ab&&!d.fin?['mal','Abierto']:d.t==='sintoma'&&d.fin?['ok','Resuelto']:d.t==='cuidado'&&activo(d)?['pronto','En curso']:null;
 const X=[6,22,22,6];
 const mapc=el('div'),roads=el('div',{ariaHidden:'true'}),dog=el('img',{id:'dog',src:LOGO,alt:''});$('map').append(roads,mapc,dog);
@@ -181,7 +202,7 @@ let hsig='';
 function drawHist(force){
  const t=todas(),sig=JSON.stringify([t,evs().filter(([,d])=>!d.ok),filtro,busca,sel,ancho.matches,hoy(),conf(),marcas.size]);if(!force&&sig===hsig)return;hsig=sig;
  swap($('hf'),Object.entries(FIL).map(([k,[n,ic,co]])=>{const s=el('span');s.innerHTML=pix(ic||T[k].ic,co||T[k].co);return F(el('button',{type:'button',className:filtro===k?'on':'',ariaPressed:String(filtro===k),onclick:()=>{filtro=k;sel='';drawHist()}},s,n),'f'+k)}));
- const q=norm(busca),l=t.filter(([,d])=>pasa(d)&&(!q||norm([titulo(d),T[d.t].n,d.mot,d.hizo,dicho(d),d.ind,d.vet,d.farm,d.marca,...(d.preg||[])].join(' ')).includes(q)));
+ const q=norm(busca),l=t.filter(([,d])=>pasa(d)&&(!q||norm([titulo(d),T[d.t].n,d.mot,d.hizo,dicho(d),d.ind,d.vet,d.farm,d.marca,...(d.preg||[]).map(x=>x.p?x.p+' '+x.r:x)].join(' ')).includes(q)));
  if(ancho.matches&&!l.some(([id])=>id===sel))sel=l[0]?.[0]||'';
  const c=conf(),nace=esF(c.nace)?c.nace:'',items=[...l],libre=filtro==='todo'&&!q;
  // cumplemeses del primer año y después cumpleaños: señales en el camino
@@ -196,19 +217,20 @@ function drawHist(force){
   if(d.f.slice(0,7)!==zm){zm=d.f.slice(0,7);const z=el('div',{className:'zona',id:'z'+zm},el('h2',{},cap(MES[+zm.slice(5)-1])+' '+zm.slice(0,4)));ol=el('ol');out.push(z,ol)}
   const li=nodo(d.t==='hito'?'':id===sel?'sel':'');li.dataset.id=id;
   if(d.t==='hito'){const s=el('span',{className:'stop',ariaHidden:'true'});s.style.setProperty('--c',ORG[1]);s.innerHTML=pix(FLAG,ORG);li.append(s,el('span',{className:'hito',textContent:d.n}));const x=deco(li,i);x.style.cssText='right:18px;margin-top:6px'}
-  else{const s=F(el('button',{type:'button',className:'stop',tabIndex:-1,ariaHidden:'true',onclick:()=>elegir(id)}),'s'+id),e=estado(d),ab=id===sel&&!ancho.matches;s.style.setProperty('--c',T[d.t].co[1]);s.innerHTML=pix(T[d.t].ic,T[d.t].co);if(e?.[0]==='mal')s.append(el('span',{className:'al',textContent:'!'}));
-   const lz=ab?[]:lazos(id,d).filter(z=>/Fue por|Lo vieron/.test(z[0])),res=resumen(d);
-   const cab=F(el('button',{type:'button',ariaExpanded:String(id===sel),onclick:()=>elegir(id)},el('span',{className:'cu1'},el('span',{textContent:cap(larga(d.f))+(d.h&&d.t!=='cuidado'?', '+d.h:'')}),el('span',{textContent:rel(d.f)})),el('h3',{textContent:titulo(d)}),res&&!ab?el('p',{className:'s',textContent:res}):null,
+  else{const s=F(el('button',{type:'button',className:'stop',tabIndex:-1,ariaHidden:'true',onclick:()=>elegir(id)}),'s'+id),e=estado(d);s.style.setProperty('--c',T[d.t].co[1]);s.innerHTML=pix(T[d.t].ic,T[d.t].co);if(e?.[0]==='mal')s.append(el('span',{className:'al',textContent:'!'}));
+   const lz=lazos(id,d).filter(z=>/Fue por|Lo vieron/.test(z[0])),res=resumen(d);
+   const cab=F(el('button',{type:'button',onclick:()=>elegir(id)},el('span',{className:'cu1'},el('span',{textContent:cap(larga(d.f))+(d.h&&d.t!=='cuidado'?', '+d.h:'')}),el('span',{textContent:rel(d.f)})),el('h3',{textContent:titulo(d)}),res?el('p',{className:'s',textContent:res}):null,
     lz.length?el('p',{className:'s mut',textContent:lz[0][0]+': '+titulo(lz[0][2])}):null,e?el('span',{className:'tag '+e[0],textContent:e[1]}):null),'e'+id);
-   const b=el('article',{className:'bub'+(ab?' abre':'')},cab,ab?ficha(id,d):null);b.style.setProperty('--c',T[d.t].co[1]);li.append(s,el('div',{className:'p'},b));
-   if(ancho.matches&&i%2){const x=deco(li,(i>>1)+1);x.style.cssText='left:calc(var(--g) + 500px + '+(i*53%90)+'px);margin-top:14px'}}
+   const b=el('article',{className:'bub'},cab);b.style.setProperty('--c',T[d.t].co[1]);li.append(s,el('div',{className:'p'},b));
+   if(ancho.matches&&i%2){const x=deco(li,(i>>1)+1);x.style.cssText='left:calc(var(--g) + 480px + '+(i*53%70)+'px);margin-top:14px'}}
   ol.append(li)});
  if(!l.length)out.push(el('div',{className:'bub',style:'margin:0 0 20px var(--g);padding:12px'},el('p',{style:'margin:0',textContent:t.length?'No hay nada con ese filtro.':'Acá se va armando su historia. Empezá por la última visita al veterinario o una nota.'}),el('div',{style:'margin-top:10px'},t.length?btn('Mostrar todo',()=>{filtro='todo';busca=$('hq').value='';drawHist()},'wide'):btn('Agregar lo primero',()=>openTipos(),'on wide'))));
  if(nace&&libre){const li=nodo('inicio'),s=el('span',{className:'stop big',ariaHidden:'true'});s.style.setProperty('--c',ORG[1]);s.innerHTML=pix(HOME,ORG);li.append(s,el('span',{className:'hito',textContent:'Nació el '+larga(nace)}));out.push(el('ol',{},li))}
  swap(mapc,out);
  const ms_=[...new Set(items.map(([,d])=>d.f.slice(0,7)))];$('hm').hidden=ms_.length<2;$('hm').replaceChildren(new Option('Ir a…',''),...ms_.map(m=>new Option(cap(MES[+m.slice(5)-1])+' '+m.slice(0,4),m)));
  const e=l.find(([id])=>id===sel);
- if(e){const[id,d]=e,es=estado(d),b=el('article',{className:'bub'},el('div',{className:'cab'},ico(d.t),el('div',{},el('span',{className:'mut',textContent:cap(larga(d.f))+(d.h&&d.t!=='cuidado'?', '+d.h:'')+', '+rel(d.f)}),el('h3',{textContent:titulo(d)}),es?el('span',{className:'tag '+es[0],textContent:es[1]}):null)),ficha(id,d));b.style.setProperty('--c',T[d.t].co[1]);swap($('ficha'),[b])}else $('ficha').replaceChildren();
+ if(e){const[id,d]=e,b=el('article',{className:'bub'},...detalle(id,d));b.style.setProperty('--c',T[d.t].co[1]);swap($('ficha'),[b])}else $('ficha').replaceChildren();
+ if($('fd').open){if(e&&!ancho.matches)swap($('fdb'),detalle(...e));else $('fd').close()}
  camino()}
 // el camino se dibuja uniendo las paradas ya ubicadas en pantalla
 function camino(){
@@ -218,13 +240,16 @@ function camino(){
  for(let i=1;i<P.length;i++){const[x,y]=P[i-1],[u,v]=P[i],q=Math.round((y+v)/2);if(x===u)R(x,y,0,v-y);else{R(x,y,0,q-y);R(Math.min(x,u),q,Math.abs(x-u),0);R(u,q,0,v-q)}}
  roads.replaceChildren(...A,...B);
  const li=[...mapc.querySelectorAll('li')].find(x=>x.dataset.id===sel)||mapc.querySelector('li');
- if(li){const s=li.querySelector('.stop'),big=s.classList.contains('big');dog.style.left=parseFloat(s.style.left)+(big?1:-3)+'px';dog.style.top=parseFloat(s.style.top)-(big?2:5)+'px'}}
-function elegir(id,mant){
+ mapc.querySelectorAll('.aqui').forEach(x=>x.classList.remove('aqui'));
+ // centrado en la parada, sin contar los 5px de relieve de abajo
+ if(li){const s=li.querySelector('.stop'),lado=s.classList.contains('big')?56:48;s.classList.add('aqui');dog.style.left=parseFloat(s.style.left)+(lado-52)/2+'px';dog.style.top=parseFloat(s.style.top)+(lado-5-52)/2+1.5+'px'}}
+function abrirF(){const e=todas().find(([id])=>id===sel);if(!e)return;$('fdb').replaceChildren(...detalle(...e));if(!$('fd').open)$('fd').showModal();$('fdb').scrollTop=0;$('fd').querySelector('.x').focus()}
+function elegir(id){
  const k=()=>[...mapc.querySelectorAll('li')].find(x=>x.dataset.id===id),y=k()?.getBoundingClientRect().top;
- sel=id===sel&&!ancho.matches&&!mant?'':id;drawHist();const z=k()?.getBoundingClientRect().top;
+ sel=id;drawHist();if(id&&!ancho.matches)abrirF();const z=k()?.getBoundingClientRect().top;
  if(y!=null&&z!=null)scrollBy(0,z-y); // abrir una parada no mueve la que se tocó
  if(!id)scrollTo({top:0})}
-function irA(id){document.querySelectorAll('dialog[open]').forEach(d=>d.close());filtro='todo';busca=$('hq').value='';go('historia');sel=id;drawHist(1);[...mapc.querySelectorAll('li')].find(x=>x.dataset.id===id)?.scrollIntoView({block:'center'})}
+function irA(id){document.querySelectorAll('dialog[open]').forEach(d=>d.close());filtro='todo';busca=$('hq').value='';go('historia');sel=id;drawHist(1);[...mapc.querySelectorAll('li')].find(x=>x.dataset.id===id)?.scrollIntoView({block:'center'});if(!ancho.matches)abrirF()}
 new ResizeObserver(camino).observe(mapc);document.fonts?.ready.then(camino);
 $('hq').oninput=()=>{busca=$('hq').value;sel='';drawHist()};
 $('hm').onchange=()=>{const z=$('z'+$('hm').value);$('hm').value='';if(z)scrollTo({top:z.nextElementSibling.getBoundingClientRect().top+scrollY-64,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
@@ -233,8 +258,8 @@ $('hm').onchange=()=>{const z=$('z'+$('hm').value);$('hm').value='';if(z)scrollT
 // el estado sale de la próxima fecha agendada: nadie lo carga a mano
 function estadoLib(ult,prox){if(!prox)return ult?['','Sin próxima fecha']:['','Sin registrar'];const n=dias(hoy(),prox);return n<0?['mal','Vencida '+rel(prox)]:n<=14?['pronto',n===0?'Es hoy':n===1?'Es mañana':cap(rel(prox))]:['ok','Al día']}
 let lsig='';
-function tabla(heads,rows){return el('div',{className:'tw'},el('table',{},el('thead',{},el('tr',{},...heads.map(h=>el('th',{scope:'col',textContent:h})))),el('tbody',{},...rows)))}
-const fila=(id,d,...cs)=>el('tr',{className:d.ok?'':'fut'},el('td',{},el('button',{type:'button',textContent:corta(d.f),ariaLabel:'Editar lo del '+corta(d.f),onclick:()=>openForm(d.t,d,id)}),d.ok?'':el('small',{textContent:' falta'})),...cs.map(c=>el('td',{className:String(c||'').length>14?'w':'',textContent:c||(d.ok?'sin dato':'a definir')})));
+const reg=(id,d,fuerte,det)=>el('li',{},el('button',{type:'button',className:'reg',onclick:()=>openForm(d.t,d,id)},el('time',{textContent:corta(d.f)}),el('b',{textContent:fuerte}),d.ok?el('span'):el('span',{className:'tag pronto',textContent:'Falta'}),det?el('small',{textContent:det}):null));
+const regs=l=>el('ul',{className:'regs'},...l);
 function grupo(k,tit,l,ic,cuerpo){
  const u=l.filter(x=>x[1].ok).sort(orden)[0],p=l.filter(x=>!x[1].ok).sort((a,b)=>-orden(a,b))[0],e=k==='castra'&&u?['ok','Hecha']:estadoLib(u,p?.[1].f);
  const d=el('details',{open:(pref('lib')||['despa','vacuna']).includes(k)});d.style.setProperty('--k',T[ic].co[1]);
@@ -244,25 +269,25 @@ function grupo(k,tit,l,ic,cuerpo){
 function drawLib(){
  const e=evs(),sig=JSON.stringify([e,hoy()]);if(sig===lsig)return;lsig=sig;
  const de=t=>e.filter(([,d])=>d.t===t).sort(orden),otra=(t,d,tx)=>F(btn(tx,()=>openForm(t,d||{}),'wide'),'n'+t+(d?.n||''));
- const dos=t=>(u,p)=>[de(t).length?tabla(['Fecha','Fármaco','Peso','Dosis'],de(t).map(([id,d])=>fila(id,d,d.farm,d.kg&&nu(d.kg)+' kg',dosis(d)))):el('p',{className:'mut',style:'margin-top:12px',textContent:'Cada dosis guarda fecha, fármaco, peso y cantidad.'}),otra(t,{farm:u?.farm||p?.farm||'',un:u?.un},'Anotar o agendar dosis')];
+ const dos=t=>(u,p)=>[de(t).length?regs(de(t).map(([id,d])=>reg(id,d,dosis(d)||d.farm||'Dosis sin anotar',[dosis(d)&&d.farm,d.kg&&'Peso: '+nu(d.kg)+' kg'].filter(Boolean).join('. ')))):el('p',{className:'mut',style:'margin-top:12px',textContent:'Cada dosis guarda fecha, fármaco, peso y cantidad.'}),otra(t,{farm:u?.farm||p?.farm||'',un:u?.un},'Anotar o agendar dosis')];
  const vs={};de('vacuna').forEach(x=>(vs[norm(x[1].n)]=vs[norm(x[1].n)]||[]).push(x));
  const vp=de('vacuna').filter(([,d])=>!d.ok);
  swap($('lib'),[
   grupo('vacuna','Vacunas',de('vacuna'),'vacuna',()=>[...Object.values(vs).map(l=>{const pr=l.filter(x=>!x[1].ok).sort((a,b)=>-orden(a,b))[0],es=estadoLib(l.find(x=>x[1].ok),pr?.[1].f);return el('div',{},el('div',{className:'sub'},el('b',{textContent:l[0][1].n}),el('span',{className:'tag '+es[0],textContent:es[1]})),
-    tabla(['Aplicada','Marca','Vence','Quién'],l.map(([id,d])=>fila(id,d,d.marca,d.prox&&corta(d.prox),d.vet))))}),
+    regs(l.map(([id,d])=>reg(id,d,d.ok?d.marca||'Aplicada':'Próxima aplicación',[d.prox&&'Vence el '+corta(d.prox),d.vet&&'La administró '+d.vet].filter(Boolean).join('. ')))))}),
    vs&&Object.keys(vs).length?null:el('p',{className:'mut',style:'margin-top:12px',textContent:'Cada vacuna guarda marca, aplicación, vencimiento y quién la administró.'}),otra('vacuna',null,'Anotar o agendar vacuna')].filter(Boolean)),
   grupo('despa','Desparasitación interna',de('despa'),'despa',dos('despa')),
   grupo('pulgas','Pulgas y garrapatas',de('pulgas'),'pulgas',dos('pulgas')),
-  grupo('castra','Castración',de('castra'),'castra',()=>[de('castra').length?tabla(['Fecha','Quién la hizo','Detalles'],de('castra').map(([id,d])=>fila(id,d,d.vet,d.txt))):el('p',{className:'mut',style:'margin-top:12px',textContent:'La fecha conviene definirla con el veterinario.'}),de('castra').length?'':otra('castra',null,'Anotar o agendar')])]);
+  grupo('castra','Castración',de('castra'),'castra',()=>[de('castra').length?regs(de('castra').map(([id,d])=>reg(id,d,d.vet||'Castración',d.txt))):el('p',{className:'mut',style:'margin-top:12px',textContent:'La fecha conviene definirla con el veterinario.'}),de('castra').length?'':otra('castra',null,'Anotar o agendar')])]);
  drawPeso()}
 function drawPeso(){
  const p=pesos(),box=$('peso'),u=p.at(-1),a=p.at(-2);
  const cab=[el('div',{className:'lh',style:'padding:0 0 4px'},el('h2',{textContent:'Peso'}),F(btn('+ Peso',()=>openForm('peso'),'link'),'np'))];
  if(!u)return swap(box,[...cab,el('p',{className:'mut',textContent:'Anotá el primer peso y acá vas a ver cómo crece.'})]);
  const dif=a?Math.round((u.kg-a.kg)*1000)/1000:0;
- cab.push(el('div',{className:'pk'},el('b',{textContent:nu(u.kg)+' kg'}),el('span',{className:'mut',textContent:corta(u.f)+(a?', '+(dif===0?'igual que':nu(Math.abs(dif))+' kg '+(dif>0?'más':'menos')+' que')+' el '+corta(a.f):'')})));
+ cab.push(el('div',{className:'pk'},el('b',{textContent:nu(u.kg)+' kg'}),el('span',{className:'mut',textContent:(a?cap((dif===0?'igual que':nu(Math.abs(dif))+' kg '+(dif>0?'más':'menos')+' que')+' el '+corta(a.f)):'')})));
  if(p.length>1)cab.push(grafico(p));
- cab.push(tabla(['Fecha','Edad','Peso'],[...p].reverse().slice(0,8).map(x=>{const d=db.get('ev/'+x.id);return fila(x.id,d,esF(conf().nace)?edadT(conf().nace,x.f):'',nu(x.kg)+' kg')})));
+ cab.push(regs([...p].reverse().slice(0,8).map(x=>reg(x.id,db.get('ev/'+x.id),nu(x.kg)+' kg',esF(conf().nace)&&conf().nace<=x.f?edadT(conf().nace,x.f):''))));
  swap(box,cab)}
 function grafico(p){
  const W=440,H=210,L=40,R=52,Tp=16,B=30,x0=ms(p[0].f),x1=ms(p.at(-1).f),mn=Math.min(...p.map(q=>q.kg)),mx=Math.max(...p.map(q=>q.kg));
@@ -272,7 +297,7 @@ function grafico(p){
  const pts=p.map(q=>[X_(q.f),Y(q.kg)]),sq=([x,y],r=5)=>`<rect x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" fill="#de9f47" stroke="#14233a" stroke-width="2"/>`;
  g+=`<polyline points="${pts.map(q=>q.join()).join(' ')}" fill="none" stroke="#405273" stroke-width="2.5" stroke-linejoin="round"/>`+pts.map(q=>sq(q)).join('');
  g+=`<text x="${L}" y="${H-8}">${corta(p[0].f)}</text><text x="${W-R}" y="${H-8}" text-anchor="end">${corta(p.at(-1).f)}</text><text class="v" x="${pts.at(-1)[0]+10}" y="${pts.at(-1)[1]+4}">${nu(p.at(-1).kg)}</text><line class="cr" y1="${Tp}" y2="${H-B}" stroke="#14233a" visibility="hidden"/>`;
- const d=el('div',{className:'gr'});d.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Peso en kilos del ${corta(p[0].f)} al ${corta(p.at(-1).f)}: de ${nu(p[0].kg)} a ${nu(p.at(-1).kg)} kg. Los valores están en la tabla.">${g}</svg>`;
+ const d=el('div',{className:'gr'});d.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Peso en kilos del ${corta(p[0].f)} al ${corta(p.at(-1).f)}: de ${nu(p[0].kg)} a ${nu(p.at(-1).kg)} kg. Los valores están en la lista.">${g}</svg>`;
  const tip=el('div',{className:'tip',hidden:true}),cr=d.querySelector('.cr'),s=d.firstChild;d.append(tip);
  const mv=e=>{const r=s.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,i=pts.reduce((b,q,j)=>Math.abs(q[0]-x)<Math.abs(pts[b][0]-x)?j:b,0);cr.setAttribute('x1',pts[i][0]);cr.setAttribute('x2',pts[i][0]);cr.setAttribute('visibility','visible');
   tip.textContent=corta(p[i].f)+': '+nu(p[i].kg)+' kg';tip.hidden=false;const h=tip.offsetWidth/2;tip.style.left=Math.min(r.width-h,Math.max(h,pts[i][0]/W*r.width))+'px'};
@@ -302,18 +327,17 @@ function openForm(t,d={},id=null,desde){
  const kg=(l,o)=>campo('kg',l,{value:d.kg?nu(d.kg):'',inputMode:'decimal',maxLength:7,...o});
  const esCu=t==='cuidado',puede=!/nota|sintoma|peso|cuidado/.test(t);
  if(!esCu)add(el('div',{className:'two'},campo('f','Fecha',{type:'date',value:d.f||hoy(),...(puede?{}:{max:hoy()})}),campo('h','Hora, si importa',{type:'time',value:d.h||''})));
- const ok=puede?opciones('ok','¿Ya pasó?',[[1,'Ya está'],[0,'Falta']],id||d.ok!=null?(d.ok?1:0):(d.f||hoy())>hoy()?0:1):null,av=el('p',{className:'nota'});
+ const ok=puede?opciones('ok','¿Ya pasó?',[[1,'Sí'],[0,'Todavía no']],id||d.ok!=null?(d.ok?1:0):(d.f||hoy())>hoy()?0:1):null,av=el('p',{className:'nota'});
  if(ok)add(ok,av);
  if(rec)add(el('p',{className:'nota'},'Recuperé lo que habías escrito sin guardar. ',btn('Descartarlo',()=>{pref('borrador',null);const o=id&&db.get('ev/'+id);openForm('visita',o||{},id,desde)},'link')));
  if(t==='sintoma'){const s=opciones('ns','¿Qué pasó?',SINT.map(x=>[x,x]),SINT.includes(d.n)?d.n:'');s.onval=()=>{q('n').value=s.val};add(s,campo('n','O escribilo',{value:d.n||'',maxLength:60}),txt('txt','Detalles'),el('label',{className:'check'},el('input',{type:'checkbox',name:'ab',checked:id?!!d.ab:true}),'Seguirlo como problema abierto hasta que se resuelva'))}
  if(t==='visita'){add(vet('¿Quién lo atendió?'));
   const ab=abiertos().filter(([k])=>k!==id),pv=evs().filter(([k])=>d.por?.includes(k)&&!ab.some(x=>x[0]===k)),l=[...ab,...pv];if(l.length)add(opciones('por','¿Fue por un problema ya anotado?',l.map(([k,x])=>[k,x.n+', '+corta(x.f)]),d.por,true));
   add(campo('mot','Motivo',{tag:'textarea',className:'crece',value:d.mot||'',maxLength:1000,rows:1}));
-  for(const[n,tt,ph,ic,co]of VIS){const s=el('span',{className:'ic'});s.innerHTML=pix(ic,co);
-   const a=el('textarea',{name:n,id:'v'+n,className:'crece',value:n==='dijo'?dicho(d):d[n]||'',placeholder:ph,maxLength:4000,rows:3}),b=el('section',{className:'blq'},el('label',{htmlFor:'v'+n},s,tt),a);b.style.setProperty('--c',co[1]);
-   if(n==='dijo'&&pregs().length)b.append(el('div',{className:'pqs'},el('span',{className:'mut',textContent:'Lo que querían preguntar. Tocá una para anotar la respuesta:'}),...pregs().map(([,x])=>btn(x.txt,()=>{a.value+=(a.value.trim()?'\n\n':'')+x.txt+'\n';a.focus();a.setSelectionRange(a.value.length,a.value.length);a.dispatchEvent(new Event('input',{bubbles:true}))}))));
+  for(const[n,tt,ic,co]of VIS){const s=el('span',{className:'ic'});s.innerHTML=pix(ic,co);
+   const a=el('textarea',{name:n,id:'v'+n,className:'crece',value:n==='dijo'?dicho(d):d[n]||'',maxLength:4000,rows:3}),b=el('section',{className:'blq'},el('label',{htmlFor:'v'+n},s,tt),a);
    add(b)}
-  if(pregs().length)add(el('label',{className:'check',id:'lpq'},el('input',{type:'checkbox',name:'pq',checked:true}),'Al guardar, pasar las preguntas a esta visita y vaciar la lista'));
+  if(pregs().length){const s=el('span',{className:'ic'});s.innerHTML=pix(NOTE,ORG);add(el('section',{className:'blq'},el('h3',{},s,'Las preguntas que tenían'),el('p',{className:'mut',textContent:'Las que respondas quedan en esta visita. Las que dejes vacías siguen en la lista para la próxima.'}),...pregs().map(pregunta)))}
   add(el('div',{className:'two'},campo('prox','Próximo control',{type:'date',value:d.prox||''}),campo('ph','Hora del control',{type:'time',value:d.ph||''})))}
  if(t==='nota')add(txt('txt','Nota',5));
  if(t==='peso')add(kg('Peso en kilos',{placeholder:'Ej.: 1,8'}),txt('txt','Detalles',2));
@@ -333,8 +357,8 @@ function openForm(t,d={},id=null,desde){
  e.replaceChildren(...K,pie);
  // textos que acompañan mientras se completa
  const pistas=()=>{
-  if(ok){const f=q('f').value,x=ok.val;av.textContent=x?'':esF(f)?'Va a Próximas fechas y a Google Calendar.':'';if(x&&f>hoy())av.textContent='Esa fecha todavía no llegó. Cambiala o elegí "Falta".';
-   const lp=$('lpq');if(lp)lp.hidden=!x;[...e.querySelectorAll('[name=prox],[name=ph]')].forEach(i=>i.parentElement.hidden=!x);e.querySelectorAll('.blq').forEach(b=>b.hidden=!x)}
+  if(ok){const f=q('f').value,x=ok.val;av.textContent=x?'':esF(f)?'Va a Próximas fechas y a Google Calendar.':'';if(x&&f>hoy())av.textContent='Esa fecha todavía no llegó. Cambiala o elegí "Todavía no".';
+   [...e.querySelectorAll('[name=prox],[name=ph]')].forEach(i=>i.parentElement.hidden=!x);e.querySelectorAll('.blq').forEach(b=>b.hidden=!x)}
   if(t==='despa'||t==='pulgas'){const fm=norm(q('farm').value),u=hechos().find(([k,x])=>k!==id&&x.t===t&&x.ml&&(!fm||norm(x.farm)===fm))?.[1],p=pesos().at(-1),k=num(q('kg').value),l=[];
    if(u)l.push('Última vez, el '+corta(u.f)+': '+dosis(u)+(u.kg?' con '+nu(u.kg)+' kg':'')+(u.farm?' de '+u.farm:'')+'.');
    const cambio=p&&k&&p.kg!==k&&!(ok.val&&q('f').value<p.f);if(cambio)l.push('Su último peso es '+nu(p.kg)+' kg, no '+nu(k)+'. Confirmá la dosis con el veterinario o el prospecto.');else if(p&&!k)l.push('Su último peso es '+nu(p.kg)+' kg, del '+corta(p.f)+'.');
@@ -354,7 +378,7 @@ $('ef').onsubmit=ev=>{ev.preventDefault();
   db.write(set('cuidado/'+(id||nid()),{...d,n:cap(v('n')),hs,h1:v('h1'),f:v('f'),hasta:v('hasta'),av:e.elements.av.checked?'1':'',fin:d.fin||'',o:id&&d.h1===v('h1')&&d.hs.length===hs.length?d.o:Date.now(),t:undefined,h:undefined}));
   $('ed').close();const np=e.elements.av.checked&&$('cpush').ariaChecked!=='true';info(np?'Guardado. Para que avise en este equipo, tocá la campana y activá los avisos.':'Guardado: '+cap(v('n')));return}
  const o={...d,t,f:v('f'),h:v('h'),ok:op('ok')??1,o:d.o||Date.now()};delete o.plan;
- if(o.ok&&o.f>hoy())return mal('Esa fecha todavía no llegó.'+(op('ok')!=null?' Cambiala o elegí "Falta".':''),'f');
+ if(o.ok&&o.f>hoy())return mal('Esa fecha todavía no llegó.'+(op('ok')!=null?' Cambiala o elegí "Todavía no".':''),'f');
  for(const n of['n','vet','mot','hizo','dijo','ind','txt','marca','farm','prox','ph'])if(e.elements[n])o[n]=v(n);
  for(const n of['kg','ml'])if(e.elements[n]){o[n]=num(v(n));if(v(n)&&!o[n])return mal((n==='kg'?'El peso':'La cantidad')+' tiene que ser un número, por ejemplo 1,8.',n)}
  if(t==='sintoma'){if(!o.n)return mal('Contá qué pasó.','n');o.n=cap(o.n);o.ab=e.elements.ab.checked?1:0;if(!o.ab)o.fin=''}
@@ -365,7 +389,7 @@ $('ef').onsubmit=ev=>{ev.preventDefault();
  if(!o.ok)o.prox=o.ph='';
  if(o.prox&&o.prox<=o.f)return mal('La próxima fecha tiene que ser posterior.','prox');
  const ops=[],k=id||nid();
- if(t==='visita'&&o.ok&&e.elements.pq?.checked){o.preg=[...(d.preg||[]),...pregs().map(([,p])=>p.txt)];ops.push(...pregs().map(([x])=>del('preg/'+x)))}
+ if(t==='visita'&&o.ok){e.querySelectorAll('.qr').forEach(q=>q.guardar?.());const l=pregs().filter(([,p])=>p.r);o.preg=[...(d.preg||[]),...l.map(([,p])=>({p:p.txt,r:p.r}))];ops.push(...l.map(([x])=>del('preg/'+x)))}
  // la próxima fecha se agenda sola y sigue atada a este registro
  const hj=d.hj&&db.get('ev/'+d.hj);
  if(o.prox){if(!hj||!hj.ok){if(!hj)o.hj=nid()+'p';ops.push(set('ev/'+o.hj,{...(hj||{}),t,f:o.prox,h:o.ph||'',ok:0,n:o.n||'',farm:o.farm||'',un:o.un||'',vet:t==='visita'?o.vet:hj?.vet||'',de:k,o:hj?.o||Date.now()+1}))}}
@@ -466,7 +490,7 @@ new MutationObserver(marcarNav).observe($('ed'),{attributes:true,attributeFilter
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]')||!$('gate').hidden||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
  if(e.key==='n'||e.key==='N'){e.preventDefault();openTipos()}
  else if('123'.includes(e.key))go(Object.keys(VIEWS)[e.key-1]);
- else if(view==='historia'&&/^Arrow(Up|Down)$/.test(e.key)){const l=[...mapc.querySelectorAll('li')].map(x=>x.dataset.id).filter(x=>x&&!/^h\d+$/.test(x)),i=l.indexOf(sel)+(e.key==='ArrowDown'?1:-1);if(!l[i])return;e.preventDefault();elegir(l[i],1);[...mapc.querySelectorAll('li')].find(x=>x.dataset.id===l[i])?.scrollIntoView({block:'center'})}});
+ else if(view==='historia'&&/^Arrow(Up|Down)$/.test(e.key)){const l=[...mapc.querySelectorAll('li')].map(x=>x.dataset.id).filter(x=>x&&!/^h\d+$/.test(x)),i=l.indexOf(sel)+(e.key==='ArrowDown'?1:-1);if(!l[i])return;e.preventDefault();elegir(l[i]);[...mapc.querySelectorAll('li')].find(x=>x.dataset.id===l[i])?.scrollIntoView({block:'center'})}});
 const MONO={
  nh:['......##......','.....####.....','....######....','...########...','..##########..','.############.','##############','..##########..','..###....###..','..###....###..','..###....###..','..###....###..'],
  ni:['.###........','#####.......','##########..','#####....#..','.###....###.','.......#####','.......#####','.###....###.','#####....#..','##########..','#####.......','.###........'],
