@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>MuniTrack</title>
+<meta name="theme-color" content="#d5d6db">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="logo-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head><body>
+<div id="gate" hidden><form id="login" class="card">
+ <img src="logo-192.png" alt="" width="112" height="112">
+ <h1>MuniTrack</h1>
+ <p class="mut">Entrá con el mismo correo y contraseña que usás en MuniList.</p>
+ <label>Correo<input id="mail" type="email" autocomplete="username" required></label>
+ <label>Contraseña<input id="pass" type="password" autocomplete="current-password" required></label>
+ <button class="on" id="enter">Ingresar</button>
+ <p id="gmsg" role="status"></p>
+</form></div>
+<div id="splash"><img src="logo-512.png" alt="" width="180" height="180">MuniTrack</div>
+<div class="wrap">
+ <p id="msg" role="status"></p>
+ <main class="view" id="hoy">
+  <div class="col">
+   <div class="top"><h1>Hoy</h1><span class="acts"><button class="bell" aria-label="Avisos"></button><button class="gear" aria-label="Configuración"></button></span></div>
+   <div id="hero" class="card hero"></div>
+   <section class="card mcal pc" aria-label="Calendario"></section>
+   <div id="pregs"></div>
+  </div>
+  <div class="col">
+   <div id="abiertos"></div>
+   <section class="card list" id="cuid"></section>
+   <section class="card list" id="prox"></section>
+  </div>
+ </main>
+ <main class="view" id="historia" hidden>
+  <div class="col">
+   <div class="top"><h1>Historia</h1><span class="acts"><button class="bell" aria-label="Avisos"></button><button class="gear" aria-label="Configuración"></button></span></div>
+   <div class="find"><input id="hq" type="search" placeholder="Buscar en la historia" aria-label="Buscar en la historia" enterkeyhint="search"><select id="hm" aria-label="Ir a un mes"></select></div>
+   <div class="chips filt" id="hf" role="group" aria-label="Mostrar"></div>
+   <div id="map" class="map"></div>
+  </div>
+  <aside id="ficha" class="pc" aria-live="polite"></aside>
+ </main>
+ <main class="view" id="libreta" hidden>
+  <div class="col">
+   <div class="top"><h1>Libreta</h1><span class="acts"><button class="bell" aria-label="Avisos"></button><button class="gear" aria-label="Configuración"></button></span></div>
+   <div class="col" id="lib"></div>
+  </div>
+  <div class="col">
+   <section class="card" id="peso"></section>
+   <button type="button" id="resu" class="wide">Resumen para el veterinario</button>
+  </div>
+ </main>
+</div>
+<div id="toasts"><p class="info" role="status" hidden></p><p id="sync" role="status" hidden></p></div>
+<nav>
+ <div class="brand"><img src="logo-192.png" alt="" width="52" height="52">MuniTrack</div>
+ <button id="nh" class="cur" aria-current="page"><span></span>Hoy</button>
+ <button id="ni"><span></span>Historia</button>
+ <button id="plus"><span></span>Agregar</button>
+ <button id="nl"><span></span>Libreta</button>
+ <p class="keys-help">N: agregar<br>1, 2, 3: cambiar de sección<br>Flechas: recorrer la historia</p>
+</nav>
+<dialog id="ed" class="sheet" aria-labelledby="edh">
+ <header><button type="button" id="eback" class="bk" aria-label="Volver" hidden>‹</button><div><h2 class="dot" id="edh"></h2></div><button type="button" class="x" aria-label="Cerrar">✕</button></header>
+ <div class="body" id="etipos"></div>
+ <form class="body" id="ef" autocomplete="off" novalidate hidden></form>
+</dialog>
+<dialog id="cald" class="sheet" aria-labelledby="calh">
+ <header><div><h2 class="dot" id="calh">Calendario</h2></div><button type="button" class="x" aria-label="Cerrar">✕</button></header>
+ <div class="body"><section class="mcal" aria-label="Calendario"></section></div>
+</dialog>
+<dialog id="red" class="sheet" aria-labelledby="reh">
+ <header><div><h2 class="dot" id="reh">Resumen para el veterinario</h2></div><button type="button" class="x" aria-label="Cerrar">✕</button></header>
+ <div class="body"><pre id="rtxt"></pre></div>
+ <footer><div class="two"><button type="button" class="on" id="rshare">Compartir</button><button type="button" id="rcopy">Copiar</button></div><p id="rmsg" role="status"></p></footer>
+</dialog>
+<dialog id="cfg" class="sheet" aria-labelledby="cfh">
+ <header><div><h2 class="dot" id="cfh">Configuración</h2></div><button type="button" class="x" aria-label="Cerrar">✕</button></header>
+ <div class="body">
+  <h3>El perro</h3>
+  <form id="cf1" class="form" autocomplete="off"><div class="two"><label>Nombre<input id="cn" maxlength="30"></label><label>Nació el<input id="cb" type="date"></label></div>
+  <label>Tu nombre, para saber quién hizo cada cosa<input id="cy" maxlength="30"></label><button class="on">Guardar</button></form>
+  <h3>Google Calendar</h3>
+  <div class="rows"><button type="button" id="gcal"><span class="ri"></span><span><b></b><small></small></span></button></div>
+  <h3>Datos</h3>
+  <div class="rows">
+   <button type="button" id="exp"><span class="ri"></span><span>Descargar para Excel<small>Historia, fechas y cuidados</small></span></button>
+   <button type="button" id="bak"><span class="ri"></span><span>Guardar un respaldo<small>Una copia de todo, por las dudas</small></span></button>
+   <button type="button" id="imp"><span class="ri"></span><span>Recuperar un respaldo<small>Solo agrega lo que falte, no borra nada</small></span></button>
+  </div><input type="file" id="impf" accept=".json" hidden>
+  <div class="rows"><button type="button" id="out"><span class="ri"></span><span>Cerrar sesión</span></button></div>
+ </div>
+ <p id="cmsg" role="status"></p>
+</dialog>
+<dialog id="pd" class="sheet" aria-labelledby="pdh">
+ <header><div><h2 class="dot" id="pdh">Avisos</h2></div><button type="button" class="x" aria-label="Cerrar">✕</button></header>
+ <div class="body">
+  <div class="rows"><button type="button" id="cpush" role="switch" aria-checked="false"><span>Avisos en este equipo<small>A la hora de cada cuidado diario</small></span><i class="sw"></i></button></div>
+  <p class="mut" id="pst"></p>
+  <p class="mut">Las fechas, como una vacuna o una visita, avisan desde Google Calendar.</p>
+  <button type="button" id="ptest" hidden>Probar aviso</button>
+ </div>
+ <p id="pmsg" role="status"></p>
+</dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="icons.js"></script>
+<script src="db.js"></script>
+<script src="app.js"></script>
+</body></html>

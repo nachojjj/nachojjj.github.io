@@ -14,8 +14,8 @@ a:hover i{translate:-1px -1px}a:active i{translate:3px 3px;box-shadow:none}a:foc
 </style></head><body>
 <main></main>
 <script>
-// Para sumar una app: agregar el nombre exacto de su repositorio
-for(const app of ['MuniFlow','MuniList'])
+// Para sumar una app: agregar el nombre exacto de su repositorio o carpeta
+for(const app of ['MuniFlow','MuniList','MuniTrack'])
   document.querySelector('main').insertAdjacentHTML('beforeend',`<a href="/${app}/"><i><img src="/${app}/logo-192.png" alt=""></i>${app}</a>`);
 </script>
 </body></html>
